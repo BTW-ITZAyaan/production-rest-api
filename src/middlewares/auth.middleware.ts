@@ -1,0 +1,51 @@
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+
+export interface AuthRequest extends Request {
+  user?: {
+    userId: string;
+    email: string;
+    role: 'USER' | 'ADMIN';
+  };
+}
+
+export function authenticate(req: AuthRequest, res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Access token missing or malformed' });
+    return;
+  }
+
+  const token = authHeader.split(' ')[1];
+  const secret = process.env.JWT_SECRET || 'super-secret-jwt-key-change-in-production-12345';
+
+  try {
+    const payload = jwt.verify(token, secret) as {
+      userId: string;
+      email: string;
+      role: 'USER' | 'ADMIN';
+    };
+    req.user = payload;
+    next();
+  } catch (error) {
+    res.status(403).json({ error: 'Invalid or expired token' });
+    return;
+  }
+}
+
+export function authorize(roles: Array<'USER' | 'ADMIN'>) {
+  return (req: AuthRequest, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    if (!roles.includes(req.user.role)) {
+      res.status(403).json({ error: 'Forbidden: Insufficient permissions' });
+      return;
+    }
+
+    next();
+  };
+}
