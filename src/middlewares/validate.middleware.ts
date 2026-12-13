@@ -3,11 +3,13 @@ import { AnyZodObject, ZodError } from 'zod';
 
 export const validate = (schema: AnyZodObject) => async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    await schema.parseAsync({
+    const parsed = await schema.parseAsync({
       body: req.body,
       query: req.query,
       params: req.params,
     });
+    // Pass on the cleaned values, so unknown fields never reach the controller
+    if (parsed.body) req.body = parsed.body;
     return next();
   } catch (error) {
     if (error instanceof ZodError) {

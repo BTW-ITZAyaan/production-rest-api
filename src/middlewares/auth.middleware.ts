@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/env';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -18,18 +19,18 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
   }
 
   const token = authHeader.split(' ')[1];
-  const secret = process.env.JWT_SECRET || 'super-secret-jwt-key-change-in-production-12345';
+  const secret = getJwtSecret();
 
   try {
-    const payload = jwt.verify(token, secret) as {
+    const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as {
       userId: string;
       email: string;
       role: 'USER' | 'ADMIN';
     };
     req.user = payload;
     next();
-  } catch (error) {
-    res.status(403).json({ error: 'Invalid or expired token' });
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired token' });
     return;
   }
 }
