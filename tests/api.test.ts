@@ -184,6 +184,12 @@ describe('users', () => {
   });
 });
 
+it('answers on the root path with links to the health check and docs', async () => {
+  const res = await request(app).get('/');
+  expect(res.status).toBe(200);
+  expect(res.body).toMatchObject({ status: 'ok', health: '/health', docs: '/api/docs' });
+});
+
 it('documents the routes', async () => {
   const spec = (await import('../src/swagger/docs')).default as { paths: object };
   expect(Object.keys(spec.paths)).toEqual(
