@@ -82,3 +82,51 @@ it('lets an admin delete any post', async () => {
   const res = await request(app).delete('/api/posts/p1').set('Authorization', tokenFor('9', 'ADMIN'));
   expect(res.status).toBe(200);
 });
+
+it('paginates and reports the page and limit', async () => {
+  post.findMany.mockResolvedValue([]);
+  const res = await request(app).get('/api/posts?page=3&limit=5');
+
+  expect(res.body).toMatchObject({ posts: [], page: 3, limit: 5 });
+  const query = post.findMany.mock.calls[0][0];
+  expect(query.skip).toBe(10);
+  expect(query.take).toBe(5);
+});
+
+it('returns 404 for a post that does not exist or is a hidden draft', async () => {
+  post.findFirst.mockResolvedValue(null);
+  const res = await request(app).get('/api/posts/nope');
+
+  expect(res.status).toBe(404);
+  expect(post.findFirst.mock.calls[0][0].where).toEqual({ AND: [{ id: 'nope' }, { published: true }] });
+});
+
+it('rejects a post without a valid title', async () => {
+  const res = await request(app).post('/api/posts').set('Authorization', tokenFor('1')).send({ content: 'No title' });
+
+  expect(res.status).toBe(400);
+  expect(res.body.error).toBe('Validation failed');
+  expect(post.create).not.toHaveBeenCalled();
+});
+
+it('lets an author update and delete their own post', async () => {
+  post.findUnique.mockResolvedValue({ id: 'p1', authorId: '1' });
+  post.update.mockResolvedValue({ id: 'p1', title: 'New title' });
+
+  const update = await request(app)
+    .put('/api/posts/p1')
+    .set('Authorization', tokenFor('1'))
+    .send({ title: 'New title', published: true });
+  const remove = await request(app).delete('/api/posts/p1').set('Authorization', tokenFor('1'));
+
+  expect(update.status).toBe(200);
+  expect(post.update.mock.calls[0][0].data).toMatchObject({ title: 'New title', published: true });
+  expect(remove.status).toBe(200);
+  expect(post.delete).toHaveBeenCalledWith({ where: { id: 'p1' } });
+});
+
+it('returns 404 when updating a post that does not exist', async () => {
+  post.findUnique.mockResolvedValue(null);
+  const res = await request(app).put('/api/posts/nope').set('Authorization', tokenFor('1')).send({ title: 'Whatever' });
+  expect(res.status).toBe(404);
+});

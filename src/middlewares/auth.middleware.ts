@@ -2,12 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/env';
 
-export interface AuthRequest<
-  P = Record<string, string>,
-  ResBody = unknown,
-  ReqBody = unknown,
-  ReqQuery = Record<string, string | string[] | undefined>
-> extends Request<P, ResBody, ReqBody, ReqQuery> {
+export interface AuthRequest extends Request {
   user?: {
     userId: string;
     email: string;
