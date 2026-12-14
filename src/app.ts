@@ -13,6 +13,10 @@ import { logger } from './utils/logger';
 
 const app = express();
 
+// Behind a proxy (Render, Heroku, nginx), set TRUST_PROXY=1 so rate limiting sees the real client IP
+const proxyHops = Number(process.env.TRUST_PROXY);
+if (proxyHops > 0) app.set('trust proxy', proxyHops);
+
 const windowMs = Number(process.env.RATE_LIMIT_WINDOW_MS) || 900000;
 
 app.use(helmet());

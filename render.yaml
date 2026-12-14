@@ -1,0 +1,30 @@
+# Render Blueprint: one-click deploy of the API plus its Postgres database.
+# Free instances sleep when idle, and the free database expires after 30 days.
+# Change `plan` to a paid plan for anything long-term.
+databases:
+  - name: rest-api-db
+    plan: free
+    databaseName: restapi
+    user: restapi
+
+services:
+  - type: web
+    name: production-rest-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: 1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rest-api-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
