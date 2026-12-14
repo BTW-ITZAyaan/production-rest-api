@@ -35,6 +35,15 @@ export function authenticate(req: AuthRequest, res: Response, next: NextFunction
   }
 }
 
+// For public routes that show more to a logged-in user. A bad token is still rejected.
+export function optionalAuthenticate(req: AuthRequest, res: Response, next: NextFunction): void {
+  if (!req.headers.authorization) {
+    next();
+    return;
+  }
+  authenticate(req, res, next);
+}
+
 export function authorize(roles: Array<'USER' | 'ADMIN'>) {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {

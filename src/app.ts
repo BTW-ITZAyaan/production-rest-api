@@ -7,6 +7,7 @@ import rateLimit from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 import authRoutes from './modules/auth/auth.routes';
 import userRoutes from './modules/users/user.routes';
+import postRoutes from './modules/posts/post.routes';
 import swaggerSpec from './swagger/docs';
 import { logger } from './utils/logger';
 
@@ -28,6 +29,7 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 // Stricter limit on failed attempts, to slow down password guessing
 app.use('/api/auth', rateLimit({ windowMs, limit: 10, skipSuccessfulRequests: true }), authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/posts', postRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });
