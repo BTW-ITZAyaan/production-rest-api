@@ -20,14 +20,16 @@ winston.addColors(colors);
 
 const format = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss:ms' }),
-  winston.format.colorize({ all: true }),
   winston.format.printf(
-    (info) => `[${info.timestamp}] [${info.level}]: ${info.message}`
+    (info) => `[${info.timestamp}] [${info.level}]: ${info.stack || info.message}`
   )
 );
 
 const transports = [
-  new winston.transports.Console(),
+  // Colour codes belong in the terminal only, not in the log files
+  new winston.transports.Console({
+    format: winston.format.combine(winston.format.colorize({ level: true }), format),
+  }),
   new winston.transports.File({
     filename: 'logs/error.log',
     level: 'error',
@@ -38,6 +40,6 @@ const transports = [
 export const logger = winston.createLogger({
   level: process.env.NODE_ENV === 'development' ? 'debug' : 'http',
   levels,
-  format,
+  format: winston.format.combine(winston.format.errors({ stack: true }), format),
   transports,
 });

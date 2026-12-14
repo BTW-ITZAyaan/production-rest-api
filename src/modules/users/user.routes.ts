@@ -26,7 +26,7 @@ router.get('/', authenticate, authorize(['ADMIN']), getUsers);
  * @openapi
  * /api/users/{id}:
  *   get:
- *     summary: Get user by ID
+ *     summary: Get user by ID (own profile, or any profile for admins)
  *     tags: [Users]
  *     security:
  *       - bearerAuth: []
@@ -39,6 +39,10 @@ router.get('/', authenticate, authorize(['ADMIN']), getUsers);
  *     responses:
  *       200:
  *         description: User profile retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden (not your profile)
  *       404:
  *         description: User not found
  */

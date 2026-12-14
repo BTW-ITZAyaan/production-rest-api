@@ -1,12 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { Prisma } from '@prisma/client';
+import { getJwtSecret } from '../../config/env';
 import { prisma } from '../../config/database';
 import { RegisterInput, LoginInput } from './auth.validation';
 
 export async function register(req: Request<{}, {}, RegisterInput>, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
@@ -21,7 +23,6 @@ export async function register(req: Request<{}, {}, RegisterInput>, res: Respons
         name,
         email,
         passwordHash,
-        role: role || 'USER',
       },
       select: {
         id: true,
@@ -37,6 +38,10 @@ export async function register(req: Request<{}, {}, RegisterInput>, res: Respons
       user,
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      res.status(409).json({ error: 'Email already in use' });
+      return;
+    }
     next(error);
   }
 }
@@ -57,12 +62,11 @@ export async function login(req: Request<{}, {}, LoginInput>, res: Response, nex
       return;
     }
 
-    const secret = process.env.JWT_SECRET || 'super-secret-jwt-key-change-in-production-12345';
     const expiresIn = process.env.JWT_EXPIRES_IN || '1d';
 
     const token = jwt.sign(
       { userId: user.id, email: user.email, role: user.role },
-      secret,
+      getJwtSecret(),
       { expiresIn } as jwt.SignOptions
     );
 
