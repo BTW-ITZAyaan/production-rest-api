@@ -65,7 +65,53 @@ describe('register', () => {
   });
 });
 
+describe('register errors', () => {
+  it('returns 409 when the email is already registered', async () => {
+    findUnique.mockResolvedValue({ id: '1' });
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Eve', email: 'eve@example.com', password: 'secret123' });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'Email already in use' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('returns a consistent validation error', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Eve', email: 'not-an-email', password: 'short' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Validation failed');
+    expect(res.body.errors.map((e: { field: string }) => e.field)).toEqual(
+      expect.arrayContaining(['body.email', 'body.password'])
+    );
+  });
+});
+
 describe('login', () => {
+  it('rejects an unknown email and a wrong password with the same message', async () => {
+    findUnique.mockResolvedValueOnce(null);
+    const unknown = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'nobody@example.com', password: 'secret123' });
+
+    findUnique.mockResolvedValueOnce({
+      id: '1',
+      email: 'a@example.com',
+      role: 'USER',
+      passwordHash: await bcrypt.hash('secret123', 4),
+    });
+    const wrong = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'a@example.com', password: 'wrong-password' });
+
+    expect(unknown.status).toBe(401);
+    expect(wrong.status).toBe(401);
+    expect(unknown.body).toEqual(wrong.body);
+  });
+
   it('returns a token for the right password', async () => {
     findUnique.mockResolvedValue({
       id: '1',
@@ -80,6 +126,34 @@ describe('login', () => {
     expect(res.status).toBe(200);
     expect(res.body.token).toEqual(expect.any(String));
     expect(res.body.user).not.toHaveProperty('passwordHash');
+  });
+});
+
+describe('me', () => {
+  it('requires a valid token', async () => {
+    const missing = await request(app).get('/api/auth/me');
+    const bad = await request(app).get('/api/auth/me').set('Authorization', 'Bearer nope');
+    const malformed = await request(app).get('/api/auth/me').set('Authorization', 'nope');
+
+    expect([missing.status, bad.status, malformed.status]).toEqual([401, 401, 401]);
+    expect(findUnique).not.toHaveBeenCalled();
+  });
+
+  it('returns the logged-in user without the password hash', async () => {
+    findUnique.mockResolvedValue({ id: '1', name: 'Ann', email: 'a@example.com', role: 'USER' });
+    const res = await request(app).get('/api/auth/me').set('Authorization', tokenFor('1', 'USER'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: '1', email: 'a@example.com' });
+    const query = findUnique.mock.calls[0][0];
+    expect(query.where).toEqual({ id: '1' });
+    expect(query.select).not.toHaveProperty('passwordHash');
+  });
+
+  it('returns 404 when the account no longer exists', async () => {
+    findUnique.mockResolvedValue(null);
+    const res = await request(app).get('/api/auth/me').set('Authorization', tokenFor('1', 'USER'));
+    expect(res.status).toBe(404);
   });
 });
 
@@ -113,6 +187,6 @@ describe('users', () => {
 it('documents the routes', async () => {
   const spec = (await import('../src/swagger/docs')).default as { paths: object };
   expect(Object.keys(spec.paths)).toEqual(
-    expect.arrayContaining(['/api/auth/register', '/api/auth/login', '/api/users', '/api/users/{id}'])
+    expect.arrayContaining(['/api/auth/register', '/api/auth/login', '/api/auth/me', '/api/users', '/api/users/{id}'])
   );
 });

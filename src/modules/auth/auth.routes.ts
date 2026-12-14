@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import { register, login } from './auth.controller';
+import { register, login, me } from './auth.controller';
 import { validate } from '../../middlewares/validate.middleware';
 import { registerSchema, loginSchema } from './auth.validation';
+import { authenticate } from '../../middlewares/auth.middleware';
 
 const router = Router();
 
@@ -60,5 +61,23 @@ router.post('/register', validate(registerSchema), register);
  *         description: Invalid credentials
  */
 router.post('/login', validate(loginSchema), login);
+
+/**
+ * @openapi
+ * /api/auth/me:
+ *   get:
+ *     summary: Get current authenticated user
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Current user retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: User not found
+ */
+router.get('/me', authenticate, me);
 
 export default router;

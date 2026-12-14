@@ -14,7 +14,7 @@ export const validate = (schema: AnyZodObject) => async (req: Request, res: Resp
   } catch (error) {
     if (error instanceof ZodError) {
       res.status(400).json({
-        status: 'fail',
+        error: 'Validation failed',
         errors: error.errors.map((e) => ({
           field: e.path.join('.'),
           message: e.message,

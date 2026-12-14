@@ -5,6 +5,36 @@ import { Prisma } from '@prisma/client';
 import { getJwtSecret } from '../../config/env';
 import { prisma } from '../../config/database';
 import { RegisterInput, LoginInput } from './auth.validation';
+import { AuthRequest } from '../../middlewares/auth.middleware';
+
+export async function me(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    res.json({ user });
+  } catch (error) {
+    next(error);
+  }
+}
 
 export async function register(req: Request<{}, {}, RegisterInput>, res: Response, next: NextFunction): Promise<void> {
   try {
