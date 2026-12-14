@@ -25,6 +25,9 @@ app.use(morgan('combined', { stream: { write: (line) => logger.http(line.trim())
 app.use(rateLimit({ windowMs, limit: Number(process.env.RATE_LIMIT_MAX) || 100 }));
 app.use(express.json({ limit: '100kb' }));
 
+app.get('/', (_req, res) => {
+  res.json({ name: 'Production REST API', status: 'ok', health: '/health', docs: '/api/docs' });
+});
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
